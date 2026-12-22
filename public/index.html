@@ -41,6 +41,15 @@
     let draftCardHorseId = 'H1';
     let lastSyncedRound = 0;
     let nickDraft = '';
+    let qrData = null;
+
+    async function loadQr() {
+      try {
+        const res = await fetch('/api/qr');
+        qrData = await res.json();
+        render();
+      } catch (_e) {}
+    }
 
     function showToast(msg) {
       toastMsg = msg;
@@ -241,6 +250,13 @@
               현재 참가자 ${count}명 ${inProgress ? '· 게임 진행 중 (기존 닉네임으로 재접속 가능)' : ''}
             </p>
             ${toastMsg ? `<div class="mt-3 p-2.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 text-xs text-center">${escapeHtml(toastMsg)}</div>` : ''}
+            ${qrData && qrData.qr ? `
+              <div class="mt-5 pt-4 border-t border-slate-800 text-center">
+                <div class="text-[11px] font-bold text-amber-300 mb-2">친구 초대 QR 코드</div>
+                <img src="${qrData.qr}" alt="참가 QR 코드" class="w-36 h-36 mx-auto rounded-xl bg-white p-1.5" />
+                <div class="text-[10px] text-slate-400 mt-1.5 break-all">${escapeHtml(qrData.url || '')}</div>
+              </div>
+            ` : ''}
           </div>
         </div>
       `;
@@ -368,6 +384,13 @@
                 `).join('')}
               </div>
             </div>
+            ${qrData && qrData.qr ? `
+              <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-center">
+                <div class="text-xs font-bold text-amber-300 mb-2">친구 초대 QR 코드</div>
+                <img src="${qrData.qr}" alt="참가 QR 코드" class="w-40 h-40 mx-auto rounded-xl bg-white p-1.5" />
+                <div class="text-[10px] text-slate-400 mt-1.5 break-all">${escapeHtml(qrData.url || '')}</div>
+              </div>
+            ` : ''}
             ${toastMsg ? `<div class="p-2.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs text-center">${escapeHtml(toastMsg)}</div>` : ''}
           </div>
         `;
@@ -552,6 +575,7 @@
     }
 
     renderJoinScreen(null);
+    loadQr();
   </script>
 </body>
 </html>
