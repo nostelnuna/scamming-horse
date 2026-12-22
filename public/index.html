@@ -265,9 +265,7 @@
           ${state.horses.map(h => {
             const pct = Math.min(100, Math.round((h.position / maxShown) * 100));
             const m = lastMovesMap[h.id];
-            const modBadge = m && m.mod !== 0
-              ? `<span class="text-[9px] px-1.5 py-0.5 rounded font-bold ${m.mod > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">조작 ${m.mod > 0 ? '+' + m.mod : m.mod}</span>`
-              : '';
+            const modBadge = '';
             const moveBadge = state.phase === 'RACE_RUN' && m
               ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-bold">+${m.move}</span>`
               : '';
@@ -416,7 +414,7 @@
             </div>
 
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-1.5">
-              <h2 class="text-xs font-black text-amber-300">8마리 기본 총점 해답 (조작 제외 기준)</h2>
+              <h2 class="text-xs font-black text-amber-300">8마리 최종 총점 해답 (추론 단서와 100% 일치)</h2>
               <div class="grid grid-cols-2 gap-1.5">
                 ${sortedHorses.map((h, i) => `
                   <div class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs flex justify-between">
@@ -502,50 +500,6 @@
             ` : ''}
           </div>
         `;
-      } else if (activeTab === 'CARD') {
-        const disabled = state.phase !== 'INFO_BET';
-        const curCard = me.currentCard;
-        const curCardHorse = curCard ? state.horses.find(h => h.id === curCard.horseId) : null;
-        tabBody = `
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
-            <div class="text-xs font-black text-amber-300">비밀 조작 카드 (익명 적용)</div>
-            <p class="text-[11px] text-slate-400">라운드당 최대 1장 사용 가능합니다. 말 1필당 순 보정치는 -2 ~ +2로 제한됩니다.</p>
-            <div class="grid grid-cols-3 gap-1.5">
-              <button onclick="${disabled ? '' : `selectDraftCard('NONE')`}"
-                class="py-2.5 rounded-xl border text-xs font-bold ${draftCardType === 'NONE' ? 'border-slate-400 bg-slate-800 text-white' : 'border-slate-800 bg-slate-950 text-slate-400'}">
-                사용 안 함
-              </button>
-              <button onclick="${disabled || me.boostLeft <= 0 ? '' : `selectDraftCard('BOOST')`}" ${me.boostLeft <= 0 ? 'disabled' : ''}
-                class="py-2.5 rounded-xl border text-xs font-bold ${draftCardType === 'BOOST' ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : 'border-slate-800 bg-slate-950 text-slate-300'} ${me.boostLeft <= 0 ? 'opacity-40' : ''}">
-                가속 +1 (${me.boostLeft})
-              </button>
-              <button onclick="${disabled || me.brakeLeft <= 0 ? '' : `selectDraftCard('BRAKE')`}" ${me.brakeLeft <= 0 ? 'disabled' : ''}
-                class="py-2.5 rounded-xl border text-xs font-bold ${draftCardType === 'BRAKE' ? 'border-rose-400 bg-rose-500/20 text-rose-200' : 'border-slate-800 bg-slate-950 text-slate-300'} ${me.brakeLeft <= 0 ? 'opacity-40' : ''}">
-                방해 -1 (${me.brakeLeft})
-              </button>
-            </div>
-            ${draftCardType !== 'NONE' ? `
-              <div class="grid grid-cols-4 gap-1.5">
-                ${state.horses.map(h => `
-                  <button onclick="${disabled ? '' : `selectDraftCardHorse('${h.id}')`}"
-                    class="py-2 rounded-xl border text-[11px] font-bold ${draftCardHorseId === h.id ? 'border-amber-400 bg-amber-500/20 text-white' : 'border-slate-800 bg-slate-950 text-slate-300'}">
-                    ${h.emoji}${h.name}
-                  </button>
-                `).join('')}
-              </div>
-            ` : ''}
-            <button onclick="${disabled ? '' : 'submitCard()'}" ${disabled ? 'disabled' : ''}
-              class="w-full py-3 rounded-xl font-black text-sm ${disabled ? 'bg-slate-700 text-slate-400' : 'bg-indigo-500 hover:bg-indigo-400 text-white'}">
-              비밀 조작 확정하기
-            </button>
-            <div class="text-[11px] rounded-xl p-2.5 ${cardDirty ? 'bg-amber-500/15 border border-amber-400/50 text-amber-200' : 'bg-slate-950 border border-slate-800 text-slate-300'}">
-              ${curCard
-                ? `현재 확정: <b>${curCardHorse ? curCardHorse.emoji + ' ' + curCardHorse.name : ''}</b>에 <b>${curCard.type === 'BOOST' ? '가속 +1' : '방해 -1'}</b> 제출됨`
-                : '이번 라운드 조작 카드를 사용하지 않습니다.'}
-              ${cardDirty ? '<div class="mt-1 font-bold text-amber-300">⚠ 변경 사항이 아직 확정되지 않았습니다.</div>' : ''}
-            </div>
-          </div>
-        `;
       } else {
         tabBody = `
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
@@ -584,10 +538,9 @@
 
           ${renderRoundClueCard()}
 
-          <div class="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-[11px] font-semibold">
+          <div class="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
             <button onclick="activeTab='TRACK';render()" class="py-2 rounded-lg ${activeTab === 'TRACK' ? 'tab-active' : 'text-slate-300'}">트랙</button>
             <button onclick="activeTab='BET';render()" class="py-2 rounded-lg ${activeTab === 'BET' ? 'tab-active' : 'text-slate-300'}">베팅</button>
-            <button onclick="activeTab='CARD';render()" class="py-2 rounded-lg ${activeTab === 'CARD' ? 'tab-active' : 'text-slate-300'}">조작카드</button>
             <button onclick="activeTab='NOTE';render()" class="py-2 rounded-lg ${activeTab === 'NOTE' ? 'tab-active' : 'text-slate-300'}">내 수첩</button>
           </div>
 

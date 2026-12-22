@@ -147,9 +147,7 @@
             const moveTag = state.phase === 'RACE_RUN' && m
               ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-[11px] font-black">+${m.move}</span>`
               : '';
-            const modTag = m && m.mod !== 0
-              ? `<span class="px-1.5 py-0.5 rounded text-[11px] font-black ${m.mod > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">조작 ${m.mod > 0 ? '+' + m.mod : m.mod}</span>`
-              : '';
+            const modTag = '';
             const lockTag = h.isLocked
               ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[10px] font-black">🚫 베팅금지</span>`
               : '';
@@ -187,7 +185,7 @@
             ${state.phase === 'INFO_BET' ? `
               <div class="flex gap-3 text-xs font-bold">
                 <span class="text-amber-300">베팅 확정 ${betDone}/${state.playerCount}</span>
-                <span class="text-indigo-300">조작 제출 ${cardDone}/${state.playerCount}</span>
+                
               </div>
             ` : ''}
           </div>
@@ -296,14 +294,14 @@
               </div>
               <div class="lg:col-span-7 space-y-4">
                 <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-                  <h2 class="text-base font-black text-amber-300 mb-2">8마리 기본 총점 해답 (조작 제외 기준)</h2>
+                  <h2 class="text-base font-black text-amber-300 mb-2">8마리 최종 총점 해답 (추론 단서와 100% 일치)</h2>
                   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     ${sortedHorses.map((h, i) => `
                       <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
                         <div class="text-[11px] text-slate-400 font-bold">${i + 1}위</div>
                         <div class="text-sm font-black mt-0.5">${h.emoji} ${h.name}</div>
                         <div class="text-lg font-black text-amber-300">${h.baseTotal}점</div>
-                        <div class="text-[10px] text-slate-400">가속${h.totalBoostUsed}/방해${h.totalBrakeUsed}</div>
+                        
                       </div>
                     `).join('')}
                   </div>

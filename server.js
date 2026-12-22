@@ -30,7 +30,6 @@ const INFO_BET_SECONDS = 90;
 const MIN_ODDS = 1.1;
 const MAX_ODDS = 8.0;
 const RACE_RUN_SECONDS = 25;
-const MAX_MOD_PER_HORSE = 2; // 한 라운드 말 1필당 순 조작 보정치 캡 (-2 ~ +2)
 
 // 8마리 경주마
 const HORSES_META = [
@@ -403,9 +402,6 @@ function startGame() {
     p.chips = INITIAL_CHIPS;
     p.bets = [];
     p.currentBet = null;
-    p.currentCard = null;
-    p.boostLeft = 1;
-    p.brakeLeft = 1;
     p.clueHistory = [];
     p.seenClueKeys = new Set();
     p.currentRoundClue = null;
@@ -529,42 +525,18 @@ function settleRound() {
     p.currentBet = null;
   }
 
-  // 2) 비밀 조작 카드 집계 (익명 총합, 한 말당 -2 ~ +2 캡)
-  const rawBoost = {};
-  const rawBrake = {};
-  game.horses.forEach(h => {
-    rawBoost[h.id] = 0;
-    rawBrake[h.id] = 0;
-  });
-
-  for (const p of game.players.values()) {
-    if (!p.currentCard) continue;
-    const { type, horseId } = p.currentCard;
-    if (type === 'BOOST' && p.boostLeft > 0) {
-      p.boostLeft -= 1;
-      rawBoost[horseId] = (rawBoost[horseId] || 0) + 1;
-    } else if (type === 'BRAKE' && p.brakeLeft > 0) {
-      p.brakeLeft -= 1;
-      rawBrake[horseId] = (rawBrake[horseId] || 0) + 1;
-    }
-    p.currentCard = null;
-  }
-
-  // 3) 사전 생성된 movePlan + 익명 조작 보정치 적용
+  // 2) 사전 생성된 movePlan 그대로 적용 (조작 카드 없음 → 20개 추론 단서와 최종 결과 100% 일치)
   const moves = [];
   for (const h of game.horses) {
     const baseMove = h.movePlan[round - 1] ?? 1;
-    const netRaw = (rawBoost[h.id] || 0) - (rawBrake[h.id] || 0);
-    const mod = Math.max(-MAX_MOD_PER_HORSE, Math.min(MAX_MOD_PER_HORSE, netRaw));
-    const finalMove = Math.max(0, baseMove + mod);
+    const mod = 0;
+    const finalMove = Math.max(0, baseMove);
 
     const prevPos = h.position;
     h.position += finalMove;
     h.lastBaseMove = baseMove;
-    h.lastMod = mod;
+    h.lastMod = 0;
     h.lastMove = finalMove;
-    h.totalBoostUsed += (rawBoost[h.id] || 0);
-    h.totalBrakeUsed += (rawBrake[h.id] || 0);
     if (h.finishedAtRound === null && h.position >= FINISH_LINE) {
       h.finishedAtRound = round;
     }
@@ -615,7 +587,6 @@ function advanceToNextRound() {
   game.phase = 'INFO_BET';
   for (const p of game.players.values()) {
     p.currentBet = null;
-    p.currentCard = null;
     p.autoBetNotice = null;
   }
   distributeRoundClues(game.round);
@@ -701,9 +672,6 @@ function resetGame() {
     p.chips = INITIAL_CHIPS;
     p.bets = [];
     p.currentBet = null;
-    p.currentCard = null;
-    p.boostLeft = 1;
-    p.brakeLeft = 1;
     p.clueHistory = [];
     p.seenClueKeys = new Set();
     p.currentRoundClue = null;
@@ -754,8 +722,7 @@ function getPlayersPublicList() {
     id: p.id,
     nickname: p.nickname,
     connected: p.connected,
-    submittedBet: Boolean(p.currentBet && p.currentBet.amount >= MIN_BET_PER_ROUND),
-    submittedCard: Boolean(p.currentCard)
+    submittedBet: Boolean(p.currentBet && p.currentBet.amount >= MIN_BET_PER_ROUND)
   }));
 }
 
@@ -792,9 +759,6 @@ function buildPrivatePlayerState(p) {
     chips: p.chips,
     bets: p.bets,
     currentBet: p.currentBet,
-    currentCard: p.currentCard,
-    boostLeft: p.boostLeft,
-    brakeLeft: p.brakeLeft,
     currentRoundClue: p.currentRoundClue,
     clueHistory: p.clueHistory,
     autoBetNotice: p.autoBetNotice,
@@ -950,9 +914,6 @@ io.on('connection', (socket) => {
       chips: INITIAL_CHIPS,
       bets: [],
       currentBet: null,
-      currentCard: null,
-      boostLeft: 1,
-      brakeLeft: 1,
       clueHistory: [],
       seenClueKeys: new Set(),
       currentRoundClue: null,
@@ -1029,40 +990,6 @@ io.on('connection', (socket) => {
     }
     p.currentBet = { horseId, amount: amt };
     if (cb) cb({ ok: true, currentBet: p.currentBet });
-    broadcastState();
-  });
-
-  socket.on('player:submit_card', ({ type, horseId }, cb) => {
-    const p = findPlayerByToken(boundToken);
-    if (!p || game.phase !== 'INFO_BET') {
-      if (cb) cb({ ok: false, error: '지금은 조작 카드를 사용할 수 없습니다.' });
-      return;
-    }
-    if (!type || type === 'NONE') {
-      p.currentCard = null;
-      if (cb) cb({ ok: true, currentCard: null });
-      broadcastState();
-      return;
-    }
-    if (type !== 'BOOST' && type !== 'BRAKE') {
-      if (cb) cb({ ok: false, error: '올바른 카드가 아닙니다.' });
-      return;
-    }
-    if (type === 'BOOST' && p.boostLeft <= 0) {
-      if (cb) cb({ ok: false, error: '가속 카드를 모두 사용했습니다.' });
-      return;
-    }
-    if (type === 'BRAKE' && p.brakeLeft <= 0) {
-      if (cb) cb({ ok: false, error: '방해 카드를 모두 사용했습니다.' });
-      return;
-    }
-    const horse = getHorseById(horseId);
-    if (!horse) {
-      if (cb) cb({ ok: false, error: '대상 말을 선택해 주세요.' });
-      return;
-    }
-    p.currentCard = { type, horseId };
-    if (cb) cb({ ok: true, currentCard: p.currentCard });
     broadcastState();
   });
 
