@@ -26,21 +26,21 @@ const INITIAL_CHIPS = 20;
 const MIN_BET_PER_ROUND = 1;
 const MAX_BET_PER_ROUND = 3;
 
-const INFO_BET_SECONDS = 90;
+const INFO_BET_SECONDS = 180;
 const MIN_ODDS = 1.1;
 const MAX_ODDS = 8.0;
 const RACE_RUN_SECONDS = 25;
 
 // 8마리 경주마
 const HORSES_META = [
-  { id: 'H1', name: '레드', emoji: '🔴', color: '#ef4444', lane: 1 },
-  { id: 'H2', name: '블루', emoji: '🔵', color: '#3b82f6', lane: 2 },
-  { id: 'H3', name: '그린', emoji: '🟢', color: '#10b981', lane: 3 },
-  { id: 'H4', name: '옐로우', emoji: '🟡', color: '#eab308', lane: 4 },
-  { id: 'H5', name: '퍼플', emoji: '🟣', color: '#a855f7', lane: 5 },
-  { id: 'H6', name: '오렌지', emoji: '🟠', color: '#f97316', lane: 6 },
-  { id: 'H7', name: '핑크', emoji: '💗', color: '#ec4899', lane: 7 },
-  { id: 'H8', name: '스카이', emoji: '🩵', color: '#06b6d4', lane: 8 }
+  { id: 'H1', name: '1번말', emoji: '🔴', color: '#ef4444', lane: 1 },
+  { id: 'H2', name: '2번말', emoji: '🔵', color: '#3b82f6', lane: 2 },
+  { id: 'H3', name: '3번말', emoji: '🟢', color: '#10b981', lane: 3 },
+  { id: 'H4', name: '4번말', emoji: '🟡', color: '#eab308', lane: 4 },
+  { id: 'H5', name: '5번말', emoji: '🟣', color: '#a855f7', lane: 5 },
+  { id: 'H6', name: '6번말', emoji: '🟠', color: '#f97316', lane: 6 },
+  { id: 'H7', name: '7번말', emoji: '💗', color: '#ec4899', lane: 7 },
+  { id: 'H8', name: '8번말', emoji: '🩵', color: '#06b6d4', lane: 8 }
 ];
 
 // 8필 고유 기본 총점(모두 서로 달라 동점 없는 완벽한 1~8위!)
@@ -201,92 +201,92 @@ function buildGameEngine() {
     {
       key: 'CLUE_01',
       title: '추론 단서 #1',
-      text: `${tag(R1)} 말은 ${tag(R2)} 말보다 정확히 1순위 앞선 순위로 완주합니다.`
+      text: `${tag(R1)}은 ${tag(R2)}보다 정확히 1순위 앞선 순위로 완주합니다.`
     },
     {
       key: 'CLUE_02',
       title: '추론 단서 #2',
-      text: `${tag(R2)} 말과 ${tag(R3)} 말 사이에는 다른 말이 없으며, ${tag(R2)} 말이 더 빠릅니다.`
+      text: `${tag(R2)}과 ${tag(R3)} 말 사이에는 다른 말이 없으며, ${tag(R2)}이 더 빠릅니다.`
     },
     {
       key: 'CLUE_03',
       title: '추론 단서 #3',
-      text: `${tag(R3)} 말은 ${tag(R4)} 말보다 앞선 순위이며, 둘 사이에 다른 말은 없습니다.`
+      text: `${tag(R3)}은 ${tag(R4)}보다 앞선 순위이며, 둘 사이에 다른 말은 없습니다.`
     },
     {
       key: 'CLUE_04',
       title: '추론 단서 #4',
-      text: `${tag(R4)} 말은 ${tag(R5)} 말보다 정확히 1순위 높습니다.`
+      text: `${tag(R4)}은 ${tag(R5)}보다 정확히 1순위 높습니다.`
     },
     {
       key: 'CLUE_05',
       title: '추론 단서 #5',
-      text: `${tag(R5)} 말은 ${tag(R6)} 말보다 바로 한 순위 앞섭니다.`
+      text: `${tag(R5)}은 ${tag(R6)}보다 바로 한 순위 앞섭니다.`
     },
     {
       key: 'CLUE_06',
       title: '추론 단서 #6',
-      text: `${tag(R6)} 말과 ${tag(R7)} 말은 나란히 인접한 순위이며, ${tag(R6)} 말이 더 빠릅니다.`
+      text: `${tag(R6)}과 ${tag(R7)} 말은 나란히 인접한 순위이며, ${tag(R6)}이 더 빠릅니다.`
     },
     {
       key: 'CLUE_07',
       title: '추론 단서 #7',
-      text: `${tag(R7)} 말은 ${tag(R8)} 말의 바로 앞 순위로 완주합니다.`
+      text: `${tag(R7)}은 ${tag(R8)}의 바로 앞 순위로 완주합니다.`
     },
     {
       key: 'CLUE_08',
       title: '추론 단서 #8',
-      text: `${tag(R1)} 말은 ${tag(R4)} 말보다 기본 완주 칸수가 정확히 ${R1.baseTotal - R4.baseTotal}칸 더 많습니다.`
+      text: `${tag(R1)}은 ${tag(R4)}보다 기본 완주 칸수가 정확히 ${R1.baseTotal - R4.baseTotal}칸 더 많습니다.`
     },
     {
       key: 'CLUE_09',
       title: '추론 단서 #9',
-      text: `${tag(R2)} 말은 ${tag(R5)} 말보다 기본 완주 칸수가 정확히 ${R2.baseTotal - R5.baseTotal}칸 더 많습니다.`
+      text: `${tag(R2)}은 ${tag(R5)}보다 기본 완주 칸수가 정확히 ${R2.baseTotal - R5.baseTotal}칸 더 많습니다.`
     },
     {
       key: 'CLUE_10',
       title: '추론 단서 #10',
-      text: `${tag(R3)} 말은 ${tag(R6)} 말보다 기본 완주 칸수가 정확히 ${R3.baseTotal - R6.baseTotal}칸 더 많습니다.`
+      text: `${tag(R3)}은 ${tag(R6)}보다 기본 완주 칸수가 정확히 ${R3.baseTotal - R6.baseTotal}칸 더 많습니다.`
     },
     {
       key: 'CLUE_11',
       title: '추론 단서 #11',
-      text: `${tag(R1)}, ${tag(R3)}, ${tag(R5)} 세 말 중 가장 느린 말은 ${tag(R5)} 말이고 가장 빠른 말은 ${tag(R1)} 말입니다.`
+      text: `${tag(R1)}, ${tag(R3)}, ${tag(R5)} 세 말 중 가장 느린 말은 ${tag(R5)}이고 가장 빠른 말은 ${tag(R1)}입니다.`
     },
     {
       key: 'CLUE_12',
       title: '추론 단서 #12',
-      text: `${tag(R4)}, ${tag(R6)}, ${tag(R8)} 세 말 중 가운데 순위는 ${tag(R6)} 말입니다.`
+      text: `${tag(R4)}, ${tag(R6)}, ${tag(R8)} 세 말 중 가운데 순위는 ${tag(R6)}입니다.`
     },
     {
       key: 'CLUE_13',
       title: '추론 단서 #13',
-      text: `${tag(R1)} 말은 ${tag(R8)} 말보다 기본 완주 칸수가 정확히 ${R1.baseTotal - R8.baseTotal}칸 더 많습니다.`
+      text: `${tag(R1)}은 ${tag(R8)}보다 기본 완주 칸수가 정확히 ${R1.baseTotal - R8.baseTotal}칸 더 많습니다.`
     },
     {
       key: 'CLUE_14',
       title: '추론 단서 #14',
-      text: `${tag(R2)} 말은 ${tag(R7)} 말보다 기본 완주 칸수가 정확히 ${R2.baseTotal - R7.baseTotal}칸 더 많습니다.`
+      text: `${tag(R2)}은 ${tag(R7)}보다 기본 완주 칸수가 정확히 ${R2.baseTotal - R7.baseTotal}칸 더 많습니다.`
     },
     {
       key: 'CLUE_15',
       title: '추론 단서 #15',
-      text: `${tag(R4)} 말은 ${tag(R8)} 말보다 기본 완주 칸수가 정확히 ${R4.baseTotal - R8.baseTotal}칸 더 많습니다.`
+      text: `${tag(R4)}은 ${tag(R8)}보다 기본 완주 칸수가 정확히 ${R4.baseTotal - R8.baseTotal}칸 더 많습니다.`
     },
     {
       key: 'CLUE_16',
       title: '추론 단서 #16',
-      text: `${tag(R2)}, ${tag(R4)}, ${tag(R7)} 세 말 중 가장 빠른 말은 ${tag(R2)} 말이며, 가장 느린 말은 ${tag(R7)} 말입니다.`
+      text: `${tag(R2)}, ${tag(R4)}, ${tag(R7)} 세 말 중 가장 빠른 말은 ${tag(R2)}이며, 가장 느린 말은 ${tag(R7)}입니다.`
     },
     {
       key: 'CLUE_17',
       title: '추론 단서 #17',
-      text: `${tag(R3)} 말과 ${tag(R5)} 말 사이에는 정확히 1마리의 말만 존재합니다.`
+      text: `${tag(R3)}과 ${tag(R5)} 말 사이에는 정확히 1마리의 말만 존재합니다.`
     },
     {
       key: 'CLUE_18',
       title: '추론 단서 #18',
-      text: `${tag(R6)} 말은 ${tag(R8)} 말보다 정확히 2순위 앞선 순위로 완주합니다.`
+      text: `${tag(R6)}은 ${tag(R8)}보다 정확히 2순위 앞선 순위로 완주합니다.`
     }
   ];
 
@@ -573,9 +573,9 @@ function settleRound() {
   broadcastState();
 
   const newlyLocked = moves.filter(m => m.enteredLockZone).map(m => m.name);
-  const lockMsg = newlyLocked.length > 0 ? ` ${newlyLocked.join(', ')} 말이 베팅금지존에 진입했습니다!` : '';
+  const lockMsg = newlyLocked.length > 0 ? ` ${newlyLocked.join(', ')}이 베팅금지존에 진입했습니다!` : '';
   const leaderStr = game.lastRaceResult.leaderNames.join(', ');
-  emitHostAnnouncement(`${round}라운드 경주 결과! 현재 선두는 ${leaderStr} 말입니다.${lockMsg}`);
+  emitHostAnnouncement(`${round}라운드 경주 결과! 현재 선두는 ${leaderStr}입니다.${lockMsg}`);
 }
 
 function advanceToNextRound() {
@@ -648,7 +648,7 @@ function finishGame() {
   broadcastState();
   const winNames = sortedHorses.filter(h => winnerIds.includes(h.id)).map(h => h.name).join(', ');
   const topPlayer = rankings[0] ? rankings[0].nickname : '';
-  emitHostAnnouncement(`최종 경기 종료! 우승마는 ${winNames} 말입니다. 최종 1위는 ${topPlayer} 님, 축하합니다!`);
+  emitHostAnnouncement(`최종 경기 종료! 우승마는 ${winNames}입니다. 최종 1위는 ${topPlayer} 님, 축하합니다!`);
 }
 
 function resetGame() {
