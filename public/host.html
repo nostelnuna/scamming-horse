@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>사기경마 — 호스트 전광판</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .track-bar { transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1); }
+    .lock-zone {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(244, 63, 94, 0.25),
+        rgba(244, 63, 94, 0.25) 8px,
+        rgba(15, 23, 42, 0.45) 8px,
+        rgba(15, 23, 42, 0.45) 16px
+      );
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-4">
+  <div id="app" class="max-w-7xl mx-auto"></div>
+
+  <script>
+    const socket = io();
+    let authed = false;
+    let state = null;
+    let qrData = null;
+    let ttsEnabled = true;
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[s]);
+    }
+
+    function speak(text) {
+      if (!ttsEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ko-KR';
+        u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+      } catch (_e) {}
+    }
+
+    async function loadQr() {
+      try {
+        const res = await fetch('/api/qr');
+        qrData = await res.json();
+        render();
+      } catch (_e) {}
+    }
+
+    function authHost() {
+      const inp = document.getElementById('pinInput');
+      const pin = inp ? inp.value.trim() : '';
+      socket.emit('host:auth', { pin }, (res) => {
+        if (!res || !res.ok) {
+          const err = document.getElementById('pinErr');
+          if (err) err.textContent = res?.error || '인증 실패';
+          return;
+        }
+        authed = true;
+        loadQr();
+      });
+    }
+
+    socket.on('host:announce', ({ text }) => speak(text));
+
+    socket.on('timer:update', (t) => {
+      if (!state) return;
+      state.timerSeconds = t.timerSeconds;
+      state.timerTotal = t.timerTotal;
+      state.paused = t.paused;
+      const el = document.getElementById('hostTimer');
+      if (el) {
+        el.textContent = t.paused ? `일시정지 ${t.timerSeconds}s` : `${t.timerSeconds}s`;
+        el.className = t.timerSeconds <= 15
+          ? 'text-3xl font-black text-rose-400 tabular-nums'
+          : 'text-3xl font-black text-amber-300 tabular-nums';
+      }
+    });
+
+    socket.on('game:state', (next) => {
+      state = next;
+      if (authed) render();
+    });
+
+    function startGame() {
+      socket.emit('host:start_game', (res) => {
+        if (res && !res.ok) alert(res.error);
+      });
+    }
+    function togglePause() { socket.emit('host:toggle_pause'); }
+    function nextPhase() { socket.emit('host:next_phase'); }
+    function resetGame() {
+      if (confirm('게임을 초기화하고 대기실로 돌아갈까요?')) socket.emit('host:reset_game');
+    }
+    function kickPlayer(id, nick) {
+      if (confirm(`"${nick}" 참가자를 퇴장시킬까요?`)) socket.emit('host:kick_player', { playerId: id });
+    }
+    function toggleTts() { ttsEnabled = !ttsEnabled; render(); }
+
+    function renderLogin() {
+      document.getElementById('app').innerHTML = `
+        <div class="min-h-[85vh] flex items-center justify-center">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-8 w-full max-w-md shadow-2xl text-center">
+            <div class="text-5xl mb-2">🏇</div>
+            <h1 class="text-3xl font-black text-amber-400">사기경마 전광판</h1>
+            <p class="text-xs text-slate-400 mt-1 mb-6">호스트 인증 후 사용할 수 있습니다.</p>
+            <input id="pinInput" type="password" placeholder="관리자 비밀번호"
+              onkeydown="if(event.key==='Enter') authHost()"
+              class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-center text-lg tracking-widest focus:outline-none focus:border-amber-400 mb-3" />
+            <button onclick="authHost()"
+              class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-base">
+              전광판 열기
+            </button>
+            <div id="pinErr" class="text-rose-400 text-xs mt-3 min-h-[16px]"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTrack() {
+      const finish = state.finishLine || 15;
+      const lockPos = state.betLockPos || 12;
+      const maxShown = Math.max(finish, ...state.horses.map(h => h.position)) + 1;
+      const lockPct = (lockPos / maxShown) * 100;
+      const finishPct = (finish / maxShown) * 100;
+      const lastMoves = {};
+      if (state.lastRaceResult) state.lastRaceResult.moves.forEach(m => { lastMoves[m.id] = m; });
+
+      return `
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between text-xs text-slate-400 px-2">
+            <span>출발선 0</span>
+            <span class="text-rose-400 font-black">🚫 베팅금지존 (${lockPos}칸 ~ 결승 전)</span>
+            <span class="text-amber-300 font-black text-sm">🏁 결승선 ${finish}칸</span>
+          </div>
+          ${state.horses.map(h => {
+            const pct = Math.min(100, Math.round((h.position / maxShown) * 100));
+            const m = lastMoves[h.id];
+            const moveTag = state.phase === 'RACE_RUN' && m
+              ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-[11px] font-black">+${m.move}</span>`
+              : '';
+            const modTag = m && m.mod !== 0
+              ? `<span class="px-1.5 py-0.5 rounded text-[11px] font-black ${m.mod > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">조작 ${m.mod > 0 ? '+' + m.mod : m.mod}</span>`
+              : '';
+            const lockTag = h.isLocked
+              ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[10px] font-black">🚫 베팅금지</span>`
+              : '';
+            return `
+              <div class="grid grid-cols-12 items-center gap-3">
+                <div class="col-span-3 flex items-center gap-2">
+                  <span class="text-xl">${h.emoji}</span>
+                  <div>
+                    <div class="font-black text-sm flex items-center gap-1.5">${h.name} <span class="text-[11px] font-black text-emerald-300">×${(h.odds || 1.1).toFixed(1)}</span> <span class="text-[10px] text-slate-400">(${h.betChips || 0}칩)</span> ${lockTag}</div>
+                    <div class="flex gap-1 mt-0.5">${moveTag}${modTag}</div>
+                  </div>
+                </div>
+                <div class="col-span-8 h-7 bg-slate-950 rounded-full border border-slate-800 relative overflow-hidden">
+                  <div class="absolute top-0 bottom-0 lock-zone border-l-2 border-rose-500/80" style="left:${lockPct}%; width:${finishPct - lockPct}%"></div>
+                  <div class="absolute top-0 bottom-0 border-r-2 border-dashed border-amber-400/80" style="left:${finishPct}%"></div>
+                  <div class="h-full track-bar rounded-full relative z-10 flex items-center justify-end pr-2 text-sm" style="width:${Math.max(6, pct)}%; background:${h.color};">
+                    <span>🐎</span>
+                  </div>
+                </div>
+                <div class="col-span-1 text-right text-lg font-black tabular-nums" style="color:${h.color}">${h.position}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderPlayersBar() {
+      const betDone = state.players.filter(p => p.submittedBet).length;
+      const cardDone = state.players.filter(p => p.submittedCard).length;
+      return `
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="text-sm font-black text-slate-200">참가자 (${state.playerCount}명)</div>
+            ${state.phase === 'INFO_BET' ? `
+              <div class="flex gap-3 text-xs font-bold">
+                <span class="text-amber-300">베팅 확정 ${betDone}/${state.playerCount}</span>
+                <span class="text-indigo-300">조작 제출 ${cardDone}/${state.playerCount}</span>
+              </div>
+            ` : ''}
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${state.players.map(p => `
+              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${p.connected ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-900 border-slate-800 text-slate-500'}">
+                ${p.submittedBet && state.phase === 'INFO_BET' ? '<span class="text-amber-400">●</span>' : ''}
+                ${escapeHtml(p.nickname)}
+                <button onclick="kickPlayer('${p.id}','${escapeHtml(p.nickname).replace(/'/g, '')}')" class="text-slate-400 hover:text-rose-400 ml-0.5" title="강퇴">✕</button>
+              </span>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      if (!authed) { renderLogin(); return; }
+      if (!state) return;
+
+      const app = document.getElementById('app');
+      const topBar = `
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-2xl px-5 py-3 mb-3">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">🏇</span>
+            <div>
+              <h1 class="text-lg font-black text-amber-400">사기경마</h1>
+              <div class="text-xs text-slate-400">
+                ${state.phase === 'LOBBY' ? '대기실' : `${state.round} / ${state.totalRounds}R · 전체 칩 풀 ${state.totalGameChips || 0}칩 · ${state.phase === 'INFO_BET' ? '정보 확인 & 베팅 (90초)' : state.phase === 'RACE_RUN' ? '경주 결과 공개' : '최종 결과'}`}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            ${(state.phase === 'INFO_BET' || state.phase === 'RACE_RUN') ? `
+              <div id="hostTimer" class="text-3xl font-black text-amber-300 tabular-nums mr-2">
+                ${state.paused ? `일시정지 ${state.timerSeconds}s` : `${state.timerSeconds}s`}
+              </div>
+              <button onclick="togglePause()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">${state.paused ? '▶ 재개' : '⏸ 일시정지'}</button>
+              <button onclick="nextPhase()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">다음 단계 ⏭</button>
+            ` : ''}
+            <button onclick="toggleTts()" class="px-3 py-2 rounded-xl text-xs font-bold ${ttsEnabled ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-400'}">
+              ${ttsEnabled ? '🔊 음성 ON' : '🔇 음성 OFF'}
+            </button>
+            <button onclick="resetGame()" class="px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 text-rose-300 text-xs font-bold">초기화</button>
+          </div>
+        </div>
+      `;
+
+      if (state.phase === 'LOBBY') {
+        app.innerHTML = `
+          ${topBar}
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+            <div class="md:col-span-4 bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center">
+              <div class="text-sm font-black text-amber-300 mb-3">모바일 참가 QR 코드</div>
+              ${qrData ? `<img src="${qrData.qr}" class="w-56 h-56 mx-auto rounded-2xl bg-white p-2" />` : '<div class="w-56 h-56 mx-auto bg-slate-800 rounded-2xl flex items-center justify-center text-xs text-slate-400">QR 생성 중...</div>'}
+              <div class="text-xs text-slate-400 mt-3 break-all">${qrData ? escapeHtml(qrData.url) : ''}</div>
+              <button onclick="startGame()" class="w-full mt-5 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-lg">
+                게임 시작 (${state.playerCount}명)
+              </button>
+            </div>
+            <div class="md:col-span-8 space-y-4">
+              <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
+                <h2 class="text-base font-black text-amber-300 mb-2">게임 규칙 요약</h2>
+                <ul class="text-sm text-slate-300 space-y-1.5 list-disc list-inside">
+                  <li>전체 <b>10라운드</b>, <b>8마리 경주마</b>(결승선 <b>15칸</b>, <b>베팅금지존 12칸~</b>)</li>
+                  <li>개인 초기 <b>20칩</b> · 매 라운드 <b>최소 1개 ~ 최대 3개</b> 필수 베팅 (시간 초과 시 랜덤 1칩)</li>
+                  <li>일반 라운드(8회): <b>18개 개인 추론 단서</b> 배포 + <b>3R·6R 전체 공개 2개</b> = 총 20개 정보 조합 시 1~8위 순위 추론!</li>
+                  <li><b>3R · 6R</b>: 개인 정보 없이 <b>전체 공개 정보 1건</b>을 전광판에 동시 공개</li>
+                  <li><b>실시간 변동 배당률</b>: 전체 칩 풀(20×참가자수) 대비 베팅된 칩수에 따라 배당률 결정 (최소 <b>×1.1배</b>, 이전 라운드 베팅 수정 불가)</li>
+                </ul>
+              </div>
+              ${renderPlayersBar()}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.phase === 'GAME_OVER') {
+        const winners = state.horses.filter(h => state.winnerHorseIds.includes(h.id));
+        const sortedHorses = [...state.horses].sort((a, b) => (b.baseTotal || 0) - (a.baseTotal || 0));
+        app.innerHTML = `
+          ${topBar}
+          <div class="space-y-4">
+            <div class="bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-amber-500/20 border border-amber-400/60 rounded-3xl p-5 text-center">
+              <div class="text-sm font-bold text-amber-300">최종 우승마</div>
+              <div class="text-4xl font-black text-white mt-1">${winners.map(w => `${w.emoji} ${w.name}`).join(' / ')}</div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl p-5">
+                <h2 class="text-lg font-black text-amber-300 mb-3">최종 플레이어 랭킹</h2>
+                <div class="space-y-2 max-h-[520px] overflow-y-auto">
+                  ${state.finalRankings.map((r, i) => `
+                    <div class="flex items-center justify-between px-4 py-2 rounded-2xl ${i < 3 ? 'bg-amber-500/15 border border-amber-400/40' : 'bg-slate-950'}">
+                      <div class="flex items-center gap-3">
+                        <span class="font-black text-amber-400 w-9">${i + 1}위</span>
+                        <span class="font-bold text-base">${escapeHtml(r.nickname)}</span>
+                      </div>
+                      <div class="text-right tabular-nums">
+                        <span class="text-lg font-black text-white">${r.finalScore}칩</span>
+                        <span class="text-xs text-slate-400 ml-1">(잔여 ${r.remainingChips} · 배당 +${r.payout})</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="lg:col-span-7 space-y-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
+                  <h2 class="text-base font-black text-amber-300 mb-2">8마리 기본 총점 해답 (조작 제외 기준)</h2>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    ${sortedHorses.map((h, i) => `
+                      <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[11px] text-slate-400 font-bold">${i + 1}위</div>
+                        <div class="text-sm font-black mt-0.5">${h.emoji} ${h.name}</div>
+                        <div class="text-lg font-black text-amber-300">${h.baseTotal}점</div>
+                        <div class="text-[10px] text-slate-400">가속${h.totalBoostUsed}/방해${h.totalBrakeUsed}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
+                  <h2 class="text-base font-black text-indigo-300 mb-2">전체 18개 개인 추론 단서 공개 (3R·6R 포함 총 20개)</h2>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${state.equations.map(eq => `
+                      <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs">
+                        <span class="text-indigo-300 font-bold">${escapeHtml(eq.title)}:</span>
+                        <span class="font-black text-white ml-1">${escapeHtml(eq.text)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const pubBanner = state.isPublicClueRound
+        ? (() => {
+            const pub = state.revealedPublicClues.find(c => c.round === state.round);
+            return `
+              <div class="bg-gradient-to-r from-amber-500/25 to-orange-500/15 border-2 border-amber-400 rounded-3xl p-4 mb-3">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">${state.round}R 전체 공개 정보</span>
+                  <span class="text-sm font-black text-amber-200">${escapeHtml(pub ? pub.title.replace(/^\[.*?\]\s*/, '') : '')}</span>
+                </div>
+                <div class="text-lg font-black text-white">${escapeHtml(pub ? pub.text : '')}</div>
+              </div>
+            `;
+          })()
+        : '';
+
+      const pubHistoryStrip = state.revealedPublicClues.length > 0 && !state.isPublicClueRound
+        ? `
+          <div class="bg-slate-900 border border-amber-500/30 rounded-2xl px-4 py-2 mb-3 flex flex-wrap gap-3 text-xs">
+            <span class="text-amber-300 font-black">공개된 전체 정보:</span>
+            ${state.revealedPublicClues.map(c => `<span class="text-slate-200"><b>${c.round}R</b> ${escapeHtml(c.text)}</span>`).join('')}
+          </div>
+        `
+        : '';
+
+      app.innerHTML = `
+        ${topBar}
+        ${pubBanner}
+        ${pubHistoryStrip}
+        <div class="space-y-3">
+          ${renderTrack()}
+          ${renderPlayersBar()}
+        </div>
+      `;
+    }
+
+    renderLogin();
+  </script>
+</body>
+</html>

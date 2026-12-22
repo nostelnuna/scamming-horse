@@ -1,0 +1,17 @@
+{
+  "name": "scamming-horse-server",
+  "version": "1.0.0",
+  "description": "더 지니어스 스타일 사기경마 (1~35인 개인전 웹 보드게임)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
