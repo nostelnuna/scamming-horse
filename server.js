@@ -607,32 +607,41 @@ function finishGame() {
   game.timerSeconds = 0;
 
   const sortedHorses = getSortedHorsesByPosition();
-  const topHorse = sortedHorses[0];
-  const winnerIds = sortedHorses
-    .filter(h => h.position === topHorse.position && (h.finishedAtRound || 999) === (topHorse.finishedAtRound || 999))
-    .map(h => h.id);
-  game.winnerHorseIds = winnerIds;
+  const top3Horses = sortedHorses.slice(0, 3);
+  const rankMultById = {};
+  const rankById = {};
+  top3Horses.forEach((h, idx) => {
+    const rank = idx + 1;
+    rankById[h.id] = rank;
+    rankMultById[h.id] = rank === 1 ? 3 : (rank === 2 ? 2 : 1);
+  });
+
+  // 1~3위 말 ID 저장 (1위 = index 0, 2위 = index 1, 3위 = index 2)
+  game.winnerHorseIds = top3Horses.map(h => h.id);
+  const finalOddsMap = getHorseOddsMap();
 
   const rankings = [];
   for (const p of game.players.values()) {
     let payout = 0;
     let winningBetTotal = 0;
     let totalBetAmount = 0;
-    const finalOddsMap = getHorseOddsMap();
     for (const b of p.bets) {
       totalBetAmount += b.amount;
-      if (winnerIds.includes(b.horseId)) {
+      const rankMult = rankMultById[b.horseId] || 0; // 4~8위 말은 0배(소멸)
+      if (rankMult > 0) {
         winningBetTotal += b.amount;
         const hOdds = finalOddsMap[b.horseId]?.odds || MIN_ODDS;
-        payout += Math.round(b.amount * hOdds);
+        payout += Math.round(b.amount * hOdds * rankMult);
       }
     }
-    const finalScore = p.chips + payout;
+    // 베팅에 사용하지 않고 남은 개인 칩(p.chips)은 모두 소멸(0 처리)
+    const discardedChips = p.chips;
+    const finalScore = payout;
     p.payoutTotal = payout;
     p.finalScore = finalScore;
     rankings.push({
       nickname: p.nickname,
-      remainingChips: p.chips,
+      remainingChips: discardedChips,
       totalBetAmount,
       winningBetTotal,
       payout,
@@ -641,14 +650,14 @@ function finishGame() {
   }
   rankings.sort((a, b) => {
     if (b.finalScore !== a.finalScore) return b.finalScore - a.finalScore;
-    return b.payout - a.payout;
+    return b.winningBetTotal - a.winningBetTotal;
   });
   game.finalRankings = rankings;
 
   broadcastState();
-  const winNames = sortedHorses.filter(h => winnerIds.includes(h.id)).map(h => h.name).join(', ');
+  const podiumText = top3Horses.map((h, i) => `${i + 1}위 ${h.name}`).join(', ');
   const topPlayer = rankings[0] ? rankings[0].nickname : '';
-  emitHostAnnouncement(`최종 경기 종료! 우승마는 ${winNames}입니다. 최종 1위는 ${topPlayer} 님, 축하합니다!`);
+  emitHostAnnouncement(`최종 경기 종료! 입상 말은 ${podiumText}입니다. 최종 1위는 ${topPlayer} 님, 축하합니다!`);
 }
 
 function resetGame() {

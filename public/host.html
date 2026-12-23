@@ -270,8 +270,14 @@
           ${topBar}
           <div class="space-y-4">
             <div class="bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-amber-500/20 border border-amber-400/60 rounded-3xl p-5 text-center">
-              <div class="text-sm font-bold text-amber-300">최종 우승마</div>
-              <div class="text-4xl font-black text-white mt-1">${winners.map(w => `${w.emoji} ${w.name}`).join(' / ')}</div>
+              <div class="text-sm font-bold text-amber-300 mb-3">최종 입상 (1~3위만 인정 · 4~8위 및 미사용 잔여칩 소멸)</div>
+              <div class="grid grid-cols-3 gap-3 max-w-2xl mx-auto">
+                ${state.winnerHorseIds.map((hid, idx) => {
+                  const w = state.horses.find(h => h.id === hid);
+                  const mult = idx === 0 ? 3 : (idx === 1 ? 2 : 1);
+                  return w ? `<div class="bg-slate-950/70 border border-amber-400/50 rounded-2xl p-3"><div class="text-xs font-black text-amber-300">${idx + 1}위 (×${mult}배)</div><div class="text-2xl font-black text-white mt-1">${w.emoji} ${w.name}</div></div>` : '';
+                }).join('')}
+              </div>
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl p-5">
@@ -285,7 +291,7 @@
                       </div>
                       <div class="text-right tabular-nums">
                         <span class="text-lg font-black text-white">${r.finalScore}칩</span>
-                        <span class="text-xs text-slate-400 ml-1">(잔여 ${r.remainingChips} · 배당 +${r.payout})</span>
+                        <span class="text-xs text-slate-400 ml-1">(미사용 소멸 ${r.remainingChips})</span>
                       </div>
                     </div>
                   `).join('')}
